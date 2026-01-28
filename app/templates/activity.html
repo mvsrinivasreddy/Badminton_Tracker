@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Activity</h1>
+
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <form method="get" id="userFilterForm">
+                <label for="user_filter" class="form-label">Filter by Player:</label>
+                <select name="user_filter" id="user_filter" class="form-select" onchange="this.form.submit()">
+                    <option value="">All Players</option>
+                    {% for user in users %}
+                        <option value="{{ user.id }}" {% if user_filter == user.id %}selected{% endif %}>{{ user.username }}</option>
+                    {% endfor %}
+                </select>
+                <!-- Preserve other filters -->
+                {% if date_filter %}<input type="hidden" name="date_filter" value="{{ date_filter }}">{% endif %}
+                {% if start_date_filter %}<input type="hidden" name="start_date_filter" value="{{ start_date_filter }}">{% endif %}
+                {% if end_date_filter %}<input type="hidden" name="end_date_filter" value="{{ end_date_filter }}">{% endif %}
+            </form>
+        </div>
+        <div class="col-md-3">
+            <form method="get" id="dateFilterForm">
+                <label for="date_filter" class="form-label">Filter by Date:</label>
+                <input type="date" name="date_filter" id="date_filter" class="form-control" value="{{ date_filter or '' }}" onchange="this.form.submit()">
+                <!-- Preserve other filters -->
+                {% if user_filter %}<input type="hidden" name="user_filter" value="{{ user_filter }}">{% endif %}
+                {% if start_date_filter %}<input type="hidden" name="start_date_filter" value="{{ start_date_filter }}">{% endif %}
+                {% if end_date_filter %}<input type="hidden" name="end_date_filter" value="{{ end_date_filter }}">{% endif %}
+            </form>
+        </div>
+        <div class="col-md-4">
+            <form method="get" id="rangeFilterForm">
+                <div class="row">
+                    <div class="col">
+                        <label for="start_date_filter" class="form-label">Start Date:</label>
+                        <input type="date" name="start_date_filter" id="start_date_filter" class="form-control" value="{{ start_date_filter or '' }}">
+                    </div>
+                    <div class="col">
+                        <label for="end_date_filter" class="form-label">End Date:</label>
+                        <input type="date" name="end_date_filter" id="end_date_filter" class="form-control" value="{{ end_date_filter or '' }}">
+                    </div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-filter"></i> Filter by Range
+                        </button>
+                        <a href="{{ url_for('activity') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Reset
+                        </a>
+                    </div>
+                </div>
+                <!-- Preserve other filters -->
+                {% if user_filter %}<input type="hidden" name="user_filter" value="{{ user_filter }}">{% endif %}
+                {% if date_filter %}<input type="hidden" name="date_filter" value="{{ date_filter }}">{% endif %}
+            </form>
+        </div>
+    </div>
+
+    <!-- Results Summary -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i>
+                Showing {{ matches|length }} matches and {{ attendance_records|length }} attendance records
+                {% if user_filter or date_filter or start_date_filter or end_date_filter %}
+                    (filtered results)
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Match Activities Section -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0"><i class="fas fa-table-tennis"></i> Match Activities</h4>
+        </div>
+        <div class="card-body">
+            {% if matches %}
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Type</th>
+                            <th>Players/Teams</th>
+                            <th>Score</th>
+                            <th>Logged By</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for match in matches %}
+                            <tr>
+                                <td>{{ match.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                <td>
+                                    <span class="badge {% if match.match_type == 'singles' %}bg-info{% else %}bg-success{% endif %}">
+                                        {{ match.match_type.title() }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if match.match_type == 'singles' %}
+                                        {{ match.singles_player1.username }} vs {{ match.singles_player2.username }}
+                                    {% else %}
+                                        {% set team1_name = match.team1.name if match.team1.name else (match.team1.user1.username if match.team1.user1 and match.team1.user1.active else 'Inactive') ~ '-' ~ (match.team1.user2.username if match.team1.user2 and match.team1.user2.active else 'Inactive') %}
+                                        {% set team2_name = match.team2.name if match.team2.name else (match.team2.user1.username if match.team2.user1 and match.team2.user1.active else 'Inactive') ~ '-' ~ (match.team2.user2.username if match.team2.user2 and match.team2.user2.active else 'Inactive') %}
+                                        {{ team1_name }} vs {{ team2_name }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if match.match_type == 'singles' %}
+                                        {{ match.player1_score }} - {{ match.player2_score }}
+                                    {% else %}
+                                        {{ match.team1_score }} - {{ match.team2_score }}
+                                    {% endif %}
+                                </td>
+                                <td>{{ match.user.username }}</td>
+                                <td>
+                                    {% if current_user.admin or match.user_id == current_user.id %}
+                                        {% set can_delete = true %}
+                                        {% if not current_user.admin %}
+                                            {# For non-admin users, we'll let the backend handle the 24-hour check #}
+                                            {% set can_delete = true %}
+                                        {% endif %}
+                                        
+                                        <div class="btn-group" role="group">
+                                            <a href="{{ url_for('edit_match', match_id=match.id) }}" class="btn btn-warning btn-sm">
+                                                <i class="fas fa-edit"></i> Edit
+                                            </a>
+                                            
+                                            {% if can_delete %}
+                                                <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModal{{ match.id }}">
+                                                    <i class="fas fa-trash"></i> Delete
+                                                </button>
+                                            {% else %}
+                                                <span class="text-muted small">24h limit</span>
+                                            {% endif %}
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted small">No permission</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            
+                            <!-- Delete Modal -->
+                            {% if current_user.admin or match.user_id == current_user.id %}
+                                {% set can_delete = true %}
+                                {% if not current_user.admin %}
+                                    {# For non-admin users, we'll let the backend handle the 24-hour check #}
+                                    {% set can_delete = true %}
+                                {% endif %}
+                                
+                                {% if can_delete %}
+                                <div class="modal fade" id="deleteModal{{ match.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Confirm Delete Match</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>Are you sure you want to delete this match?</p>
+                                                <div class="alert alert-warning">
+                                                    <i class="fas fa-exclamation-triangle"></i>
+                                                    <strong>Warning:</strong> This action cannot be undone.
+                                                </div>
+                                                <div class="card">
+                                                    <div class="card-body">
+                                                        <h6>Match Details:</h6>
+                                                        <p><strong>Type:</strong> {{ match.match_type.title() }}</p>
+                                                        <p><strong>Players/Teams:</strong> 
+                                                            {% if match.match_type == 'singles' %}
+                                                                {{ match.singles_player1.username }} vs {{ match.singles_player2.username }}
+                                                            {% else %}
+                                                                {{ team1_name }} vs {{ team2_name }}
+                                                            {% endif %}
+                                                        </p>
+                                                        <p><strong>Score:</strong> 
+                                                            {% if match.match_type == 'singles' %}
+                                                                {{ match.player1_score }} - {{ match.player2_score }}
+                                                            {% else %}
+                                                                {{ match.team1_score }} - {{ match.team2_score }}
+                                                            {% endif %}
+                                                        </p>
+                                                        <p><strong>Logged:</strong> {{ match.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                <form method="post" action="{{ url_for('delete_match', match_id=match.id) }}" style="display: inline;">
+                                                    <button type="submit" class="btn btn-danger">Delete Match</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> No match activities found for the selected filters.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Attendance Activities Section -->
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            <h4 class="mb-0"><i class="fas fa-calendar-check"></i> Attendance Activities</h4>
+        </div>
+        <div class="card-body">
+            {% if attendance_records %}
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Timestamp</th>
+                            <th>Attendance Summary</th>
+                            <th>Logged By</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in attendance_records %}
+                            <tr>
+                                <td>
+                                    <strong>{{ record.date.strftime('%Y-%m-%d') }}</strong>
+                                </td>
+                                <td>{{ record.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                <td>
+                                    <span class="badge bg-success">{{ record.present_players }}</span> present / 
+                                    <span class="badge bg-secondary">{{ record.total_players - record.present_players }}</span> absent
+                                    <br>
+                                    <small class="text-muted">Total: {{ record.total_players }} players</small>
+                                </td>
+                                <td>
+                                    {% set logger = users|selectattr("id", "equalto", record.logged_by)|first %}
+                                    {{ logger.username if logger else "Unknown" }}
+                                </td>
+                                <td>
+                                    {% if current_user.admin or record.logged_by == current_user.id %}
+                                        <a href="{{ url_for('overwrite_attendance', date=record.date.strftime('%Y-%m-%d')) }}" class="btn btn-warning btn-sm">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </a>
+                                    {% else %}
+                                        <span class="text-muted small">No permission</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> No attendance activities found for the selected filters.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="row">
+        <div class="col-12">
+            <nav aria-label="Activity pagination">
+                <ul class="pagination justify-content-center">
+                    {% if has_prev %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('activity', page=page-1, user_filter=user_filter, date_filter=date_filter, start_date_filter=start_date_filter, end_date_filter=end_date_filter) }}">
+                                <i class="fas fa-chevron-left"></i> Previous
+                            </a>
+                        </li>
+                    {% endif %}
+                    
+                    {% for page_num in range(1, total_pages + 1) %}
+                        <li class="page-item {% if page_num == page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('activity', page=page_num, user_filter=user_filter, date_filter=date_filter, start_date_filter=start_date_filter, end_date_filter=end_date_filter) }}">
+                                {{ page_num }}
+                            </a>
+                        </li>
+                    {% endfor %}
+                    
+                    {% if has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="{{ url_for('activity', page=page+1, user_filter=user_filter, date_filter=date_filter, start_date_filter=start_date_filter, end_date_filter=end_date_filter) }}">
+                                Next <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    </div>
+    {% endif %}
+{% endblock %} 

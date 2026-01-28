@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Log Score</h1>
+    <p>Is this a singles game or a doubles game?</p>
+    <p>
+        <a href="{{ url_for('score_log_singles') }}" class="btn btn-primary">Singles</a>
+        <a href="{{ url_for('score_log_doubles') }}" class="btn btn-secondary">Doubles</a>
+    </p>
+{% endblock %} 

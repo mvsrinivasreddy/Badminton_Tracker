@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6 offset-md-3">
+        <h1>Register</h1>
+        <form action="" method="post">
+            {{ form.hidden_tag() }}
+            <div class="mb-3">
+                {{ form.username.label(class="form-label") }}
+                {{ form.username(class="form-control", size=32, id="username") }}
+                <div id="username-feedback" class="form-text"></div>
+                {% for error in form.username.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <div class="mb-3">
+                {{ form.password.label(class="form-label") }}
+                {{ form.password(class="form-control", size=32) }}
+                {% for error in form.password.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <div class="mb-3">
+                {{ form.password2.label(class="form-label") }}
+                {{ form.password2(class="form-control", size=32) }}
+                {% for error in form.password2.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <p>{{ form.submit(class="btn btn-primary", id="submit-btn") }}</p>
+        </form>
+    </div>
+</div>
+
+<script>
+let usernameTimeout;
+
+document.getElementById('username').addEventListener('input', function() {
+    const username = this.value;
+    const feedback = document.getElementById('username-feedback');
+    const submitBtn = document.getElementById('submit-btn');
+    
+    // Clear previous timeout
+    clearTimeout(usernameTimeout);
+    
+    // Clear feedback if empty
+    if (!username) {
+        feedback.textContent = '';
+        feedback.className = 'form-text';
+        submitBtn.disabled = false;
+        return;
+    }
+    
+    // Set timeout to avoid too many requests
+    usernameTimeout = setTimeout(() => {
+        fetch(`/check_username/${encodeURIComponent(username)}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.available) {
+                    feedback.textContent = '✅ ' + data.message;
+                    feedback.className = 'form-text text-success';
+                    submitBtn.disabled = false;
+                } else {
+                    feedback.textContent = '❌ ' + data.message;
+                    feedback.className = 'form-text text-danger';
+                    submitBtn.disabled = true;
+                }
+            })
+            .catch(error => {
+                feedback.textContent = '⚠️ Error checking username availability';
+                feedback.className = 'form-text text-warning';
+                submitBtn.disabled = false;
+            });
+    }, 500); // Wait 500ms after user stops typing
+});
+</script>
+{% endblock %} 

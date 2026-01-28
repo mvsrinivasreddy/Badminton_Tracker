@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="card">
+                <div class="card-header bg-warning text-dark">
+                    <h3 class="mb-0"><i class="fas fa-edit"></i> Overwrite Attendance</h3>
+                </div>
+                <div class="card-body">
+                    <form method="get" class="mb-4">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="date" class="form-label">Select Date to Overwrite:</label>
+                                <input type="date" name="date" id="date" class="form-control" value="{{ form.date.data.strftime('%Y-%m-%d') if form.date.data else '' }}">
+                            </div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <button type="submit" class="btn btn-warning"><i class="fas fa-search"></i> Load Attendance</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    {% if selected_date and players %}
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle"></i> 
+                            <strong>Admin Action:</strong> This will overwrite all existing attendance records for {{ selected_date.strftime('%Y-%m-%d') }}.
+                            <br>
+                            <small>This action cannot be undone.</small>
+                        </div>
+                        <form method="POST">
+                            {{ form.hidden_tag() }}
+                            <input type="hidden" name="date" value="{{ selected_date.strftime('%Y-%m-%d') }}">
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle"></i>
+                                <strong>Instructions:</strong> Check the boxes for players who were present on this date. Unchecked players will be marked as absent.
+                            </div>
+                            <div class="row">
+                                {% for player in players %}
+                                <div class="col-md-6 mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" 
+                                               id="present_{{ player.id }}" 
+                                               name="present_{{ player.id }}"
+                                               {% if existing_attendance.get(player.id, False) %}checked{% endif %}>
+                                        <label class="form-check-label" for="present_{{ player.id }}">
+                                            <strong>{{ player.username }}</strong>
+                                            {% if player.admin %}
+                                                <span class="badge bg-warning text-dark ms-2">Admin</span>
+                                            {% endif %}
+                                            {% if existing_attendance.get(player.id, False) %}
+                                                <span class="badge bg-success ms-2">Present</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary ms-2">Absent</span>
+                                            {% endif %}
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% if not players %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                No active players found. Please register players first.
+                            </div>
+                            {% endif %}
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <a href="{{ url_for('attendance_report') }}" class="btn btn-secondary me-md-2">
+                                    <i class="fas fa-times"></i> Cancel
+                                </a>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="fas fa-save"></i> Overwrite Attendance
+                                </button>
+                            </div>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

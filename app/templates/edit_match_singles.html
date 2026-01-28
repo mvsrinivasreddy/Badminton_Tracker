@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-edit"></i> Edit Singles Match
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> 
+                    <strong>Original Match:</strong> 
+                    {% if match.singles_player1 and match.singles_player2 %}
+                        {{ match.singles_player1.username }} vs {{ match.singles_player2.username }} 
+                        ({{ match.player1_score }}-{{ match.player2_score }})
+                    {% else %}
+                        Match data unavailable
+                    {% endif %}
+                    <br>
+                    <small>Logged on {{ match.timestamp.strftime('%Y-%m-%d %H:%M') }}</small>
+                </div>
+                
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ form.player1.label(class="form-label") }}
+                                {{ form.player1(class="form-select") }}
+                                {% if form.player1.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.player1.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ form.player2.label(class="form-label") }}
+                                {{ form.player2(class="form-select") }}
+                                {% if form.player2.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.player2.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ form.player1_score.label(class="form-label") }}
+                                {{ form.player1_score(class="form-control", type="number", min="0", max="30") }}
+                                {% if form.player1_score.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.player1_score.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <div class="form-text">Badminton scoring: 21 points to win, 2-point lead required after 20-20</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ form.player2_score.label(class="form-label") }}
+                                {{ form.player2_score(class="form-control", type="number", min="0", max="30") }}
+                                {% if form.player2_score.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.player2_score.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('activity') }}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

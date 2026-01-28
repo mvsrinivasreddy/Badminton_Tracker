@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+  <h1 class="mb-4 text-center">Doubles Teams</h1>
+  
+  <!-- User's Teams Section -->
+  {% if user_teams %}
+  <div class="row mb-4">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header bg-primary text-white">
+          <h5 class="mb-0"><i class="fas fa-users"></i> My Teams</h5>
+        </div>
+        <div class="card-body">
+          <div class="row">
+            {% for team_stats in user_teams %}
+            <div class="col-md-6 col-lg-4 mb-3">
+              <div class="card h-100 border-{% if team_stats.win_rate >= 60 %}success{% elif team_stats.win_rate >= 40 %}warning{% else %}danger{% endif %}">
+                <div class="card-body text-center">
+                  <h6 class="card-title">{{ team_stats.team.name }}</h6>
+                  <p class="card-text small text-muted">
+                    {{ team_stats.team.user1.username }} & {{ team_stats.team.user2.username }}
+                  </p>
+                  <div class="row text-center">
+                    <div class="col-4">
+                      <div class="text-success">
+                        <strong>{{ team_stats.wins }}</strong>
+                        <br><small>Wins</small>
+                      </div>
+                    </div>
+                    <div class="col-4">
+                      <div class="text-danger">
+                        <strong>{{ team_stats.losses }}</strong>
+                        <br><small>Losses</small>
+                      </div>
+                    </div>
+                    <div class="col-4">
+                      <div class="text-primary">
+                        <strong>{{ team_stats.win_rate }}%</strong>
+                        <br><small>Win Rate</small>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-2">
+                    <small class="text-muted">{{ team_stats.total_matches }} total matches</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  
+  <!-- All Teams Section -->
+  <div class="row">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header bg-secondary text-white">
+          <h5 class="mb-0"><i class="fas fa-list"></i> All Player Combinations</h5>
+        </div>
+        <div class="card-body">
+          <table class="table table-striped table-bordered">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Player 1</th>
+                <th>Player 2</th>
+                <th>Team Name</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for combo in all_combos %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ combo[0].username }}</td>
+                <td>{{ combo[1].username }}</td>
+                <td>
+                  {% set team = team_dict.get((combo[0].id, combo[1].id)) or team_dict.get((combo[1].id, combo[0].id)) %}
+                  {% if team %}
+                    <span class="team-name-display" id="team-name-{{ team.id }}">{{ team.name }}</span>
+                    <input type="text" class="form-control team-name-edit" id="team-name-edit-{{ team.id }}" value="{{ team.name }}" style="display: none;">
+                  {% else %}
+                    <span class="text-muted">Not Set</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if team %}
+                    <!-- Edit existing team -->
+                    {% if current_user.id in [team.user1_id, team.user2_id] %}
+                      <button class="btn btn-sm btn-outline-primary edit-team-btn" data-team-id="{{ team.id }}" data-team-name="{{ team.name }}">
+                        <i class="fas fa-edit"></i> Edit
+                      </button>
+                      <button class="btn btn-sm btn-success save-team-btn" data-team-id="{{ team.id }}" style="display: none;">
+                        <i class="fas fa-save"></i> Save
+                      </button>
+                      <button class="btn btn-sm btn-secondary cancel-edit-btn" data-team-id="{{ team.id }}" style="display: none;">
+                        <i class="fas fa-times"></i> Cancel
+                      </button>
+                    {% else %}
+                      <button class="btn btn-sm btn-outline-secondary" disabled title="Only team members can edit team names">
+                        <i class="fas fa-edit"></i> Edit
+                      </button>
+                    {% endif %}
+                  {% else %}
+                    <!-- Create new team -->
+                    <button class="btn btn-sm btn-primary create-team-btn" data-user1-id="{{ combo[0].id }}" data-user2-id="{{ combo[1].id }}" data-user1-name="{{ combo[0].username }}" data-user2-name="{{ combo[1].username }}">
+                      <i class="fas fa-plus"></i> Create Team
+                    </button>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden forms for team operations -->
+<form id="create-team-form" method="post" style="display: none;">
+  <input type="hidden" name="action" value="create_team">
+  <input type="hidden" name="user1_id" id="create-user1-id">
+  <input type="hidden" name="user2_id" id="create-user2-id">
+  <input type="hidden" name="team_name" id="create-team-name">
+</form>
+
+<form id="update-team-form" method="post" style="display: none;">
+  <input type="hidden" name="action" value="update_team">
+  <input type="hidden" name="team_id" id="update-team-id">
+  <input type="hidden" name="team_name" id="update-team-name">
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Create team functionality
+  document.querySelectorAll('.create-team-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const user1Name = this.dataset.user1Name;
+      const user2Name = this.dataset.user2Name;
+      const teamName = prompt(`Enter team name for ${user1Name} and ${user2Name}:`, `${user1Name}-${user2Name}`);
+      
+      if (teamName !== null) {
+        document.getElementById('create-user1-id').value = this.dataset.user1Id;
+        document.getElementById('create-user2-id').value = this.dataset.user2Id;
+        document.getElementById('create-team-name').value = teamName;
+        document.getElementById('create-team-form').submit();
+      }
+    });
+  });
+
+  // Edit team functionality
+  document.querySelectorAll('.edit-team-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const teamId = this.dataset.teamId;
+      const teamName = this.dataset.teamName;
+      
+      // Show edit input and save/cancel buttons
+      document.getElementById(`team-name-${teamId}`).style.display = 'none';
+      document.getElementById(`team-name-edit-${teamId}`).style.display = 'block';
+      this.style.display = 'none';
+      
+      // Show save and cancel buttons
+      const saveBtn = this.parentNode.querySelector('.save-team-btn');
+      const cancelBtn = this.parentNode.querySelector('.cancel-edit-btn');
+      saveBtn.style.display = 'inline-block';
+      cancelBtn.style.display = 'inline-block';
+      
+      // Focus on input
+      document.getElementById(`team-name-edit-${teamId}`).focus();
+    });
+  });
+
+  // Save team functionality
+  document.querySelectorAll('.save-team-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const teamId = this.dataset.teamId;
+      const newName = document.getElementById(`team-name-edit-${teamId}`).value.trim();
+      
+      if (newName) {
+        document.getElementById('update-team-id').value = teamId;
+        document.getElementById('update-team-name').value = newName;
+        document.getElementById('update-team-form').submit();
+      } else {
+        alert('Team name cannot be empty!');
+      }
+    });
+  });
+
+  // Cancel edit functionality
+  document.querySelectorAll('.cancel-edit-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const teamId = this.dataset.teamId;
+      const originalName = this.parentNode.querySelector('.edit-team-btn').dataset.teamName;
+      
+      // Hide edit input and show display
+      document.getElementById(`team-name-${teamId}`).style.display = 'inline';
+      document.getElementById(`team-name-edit-${teamId}`).style.display = 'none';
+      document.getElementById(`team-name-edit-${teamId}`).value = originalName;
+      
+      // Show edit button and hide save/cancel buttons
+      this.parentNode.querySelector('.edit-team-btn').style.display = 'inline-block';
+      this.parentNode.querySelector('.save-team-btn').style.display = 'none';
+      this.style.display = 'none';
+    });
+  });
+
+  // Handle Enter key in edit inputs
+  document.querySelectorAll('.team-name-edit').forEach(input => {
+    input.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        const teamId = this.id.replace('team-name-edit-', '');
+        const saveBtn = document.querySelector(`.save-team-btn[data-team-id="${teamId}"]`);
+        if (saveBtn) {
+          saveBtn.click();
+        }
+      }
+    });
+  });
+});
+</script>
+{% endblock %} 

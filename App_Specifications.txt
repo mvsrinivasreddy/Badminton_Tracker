@@ -1,0 +1,51 @@
+Write a python application for a badminton game scoring and analystics dashboard that can do the following tasks
+
+Player Registration Page:
+1. Take entries for a persons details including their name, profile pricture, short description for motto and login credentials.
+2. Name can be limited to 32 characters
+3. Motto can be limited to 256 characters
+4. Login creditinals can be simple username and password without restrictions
+3. If information is given with more characters than the limit throw an error
+
+Team Registration Page:
+1. Use shall be able to register a team with 2 players selected from list of registered users.
+2. Team can be given a specific name with in a limit of 32 characters.
+
+Score logging Page:
+1. The application should ask if the entry is for doubles game or singles game.
+2. If doubles game, the user should be able to select 2 teams A and B from list of registered doubles teams
+3. User shall be able to input scores for team A and Team B.
+4. If singles game, the user shall be able to select 2 players from registered players and input scores against each of the player.
+5. The scores logged must be associated with a time stamp and the user who entered
+
+Activity page:
+1. The activity page should display each entry made in the chronological order
+2. User should be able to filter activity by user, by date or with in specific interval of dates
+
+Analytics page:
+Analytics page should show below details:
+1. Singles player with most wins. If two or more players have equal wins, the player with overall highest score would be selected
+2. Doubles team with most wins. If two or more teams have same wins, the team with most overall points would be selected
+3. for each player selected, should be able to show total games played, total wins, declining trend or uprising trend for wins, team and player with most wins against.
+4. By default the analysis data should be displayed for the current user logged in.
+
+The goal is to deploy this application as a web app or a cross platform mobile application.
+Consider I am not a application design expert and take actions of this app development to fill in the gaps or missed information from above specifications.
+
+
+ 
+instead of registring single players and doubles teams manually, can we consider each individual user logged in as a single player?
+and have a page to list all the doubles teams with all possible 2 player combinations? there the app should also give the possibility to edit the doubles team name to a simple one.
+
+Also change the name in home page from 'Badminton App' to 'Kanishk Shuttlers'. 
+Display 'all players' analystics info in the home page with a light coloured distinctive backgrounds or add infromative graphs to make it look good
+
+
+
+Show the error messages in red when an input is wrong, or else users wouldn't notice
+success messsages should be in green
+analytics page is not displaying result for top single players by wins, better show top 3 players and top 3 teams with most wins
+the drop down in analytics page when selected player wise, is not showing names, fix it
+Activity page is crashing now
+in the home page, keep the graph and show top 3 players with most wins and top 3 teams with most wins
+once we set a team name for doubles team, it is crashing. by default the team name can be combination of 2 playes separated by '-' 

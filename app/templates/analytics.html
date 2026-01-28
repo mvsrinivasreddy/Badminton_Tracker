@@ -1,0 +1,539 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h1>Analytics</h1>
+
+    <!-- Selection Forms -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <form method="get" class="row gy-2 gx-3 align-items-center">
+                <div class="col-auto">
+                    <label for="player_id" class="form-label">Select Player:</label>
+                </div>
+                <div class="col-auto">
+                    <select name="player_id" id="player_id" class="form-select" onchange="this.form.submit()">
+                        <option value="">All Players</option>
+                        {% for player in players %}
+                            <option value="{{ player.id }}" {% if selected_player and selected_player.id == player.id %}selected{% endif %}>{{ player.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+        </div>
+        <div class="col-md-6">
+            <form method="get" class="row gy-2 gx-3 align-items-center">
+                <div class="col-auto">
+                    <label for="team_id" class="form-label">Select Team:</label>
+                </div>
+                <div class="col-auto">
+                    <select name="team_id" id="team_id" class="form-select" onchange="this.form.submit()">
+                        <option value="">All Teams</option>
+                        {% for team in teams %}
+                            <option value="{{ team.id }}" {% if selected_team and selected_team.id == team.id %}selected{% endif %}>
+                                {% if team.name %}
+                                    {{ team.name }}
+                                {% else %}
+                                    {% set user1_name = team.user1.username if team.user1 and team.user1.active else 'Inactive' %}
+                                    {% set user2_name = team.user2.username if team.user2 and team.user2.active else 'Inactive' %}
+                                    {{ user1_name ~ '-' ~ user2_name }}
+                                {% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Time Filter Options -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-calendar-alt"></i> Time Filter Options
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="get" id="timeFilterForm">
+                        <!-- Preserve existing filters -->
+                        {% if selected_player %}<input type="hidden" name="player_id" value="{{ selected_player.id }}">{% endif %}
+                        {% if selected_team %}<input type="hidden" name="team_id" value="{{ selected_team.id }}">{% endif %}
+                        
+                        <div class="row">
+                            <div class="col-md-3">
+                                <label class="form-label">Quick Filters:</label>
+                                <div class="d-grid gap-2">
+                                    <button type="submit" name="time_filter" value="today" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-calendar-day"></i> Today
+                                    </button>
+                                    <button type="submit" name="time_filter" value="yesterday" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-calendar-day"></i> Yesterday
+                                    </button>
+                                    <button type="submit" name="time_filter" value="this_week" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-calendar-week"></i> This Week
+                                    </button>
+                                    <button type="submit" name="time_filter" value="last_week" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-calendar-week"></i> Last Week
+                                    </button>
+                                    <button type="submit" name="time_filter" value="this_month" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-calendar-alt"></i> This Month
+                                    </button>
+                                    <button type="submit" name="time_filter" value="last_month" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-calendar-alt"></i> Last Month
+                                    </button>
+                                    <button type="submit" name="time_filter" value="all_time" class="btn btn-outline-secondary btn-sm">
+                                        <i class="fas fa-infinity"></i> All Time
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-4">
+                                <label class="form-label">Custom Date Range:</label>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <label for="start_date" class="form-label">Start Date:</label>
+                                        <input type="date" name="start_date" id="start_date" class="form-control" 
+                                               value="{{ start_date or '' }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="end_date" class="form-label">End Date:</label>
+                                        <input type="date" name="end_date" id="end_date" class="form-control" 
+                                               value="{{ end_date or '' }}">
+                                    </div>
+                                </div>
+                                <div class="mt-2">
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="fas fa-search"></i> Apply Date Range
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearDateRange()">
+                                        <i class="fas fa-times"></i> Clear
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-3">
+                                <label class="form-label">Last N Days:</label>
+                                <div class="input-group">
+                                    <input type="number" name="last_n_days" id="last_n_days" class="form-control" 
+                                           placeholder="7" min="1" max="365" value="{{ last_n_days or '' }}">
+                                    <button type="submit" class="btn btn-primary">Go</button>
+                                </div>
+                                <small class="form-text text-muted">Enter number of days (1-365)</small>
+                            </div>
+                            
+                            <div class="col-md-2">
+                                <label class="form-label">Current Filter:</label>
+                                <div class="alert alert-info small">
+                                    {% if time_filter and time_filter != 'all_time' %}
+                                        <strong>{{ time_filter.replace('_', ' ').title() }}</strong>
+                                    {% elif is_default_today %}
+                                        <strong>Today</strong>
+                                    {% elif start_date and end_date and start_date != '' and end_date != '' %}
+                                        {% if start_date == end_date %}
+                                            <strong>Today</strong>
+                                        {% else %}
+                                            <strong>Custom Range</strong><br>
+                                            {{ start_date }} to {{ end_date }}
+                                        {% endif %}
+                                    {% elif last_n_days and last_n_days != '' %}
+                                        <strong>Last {{ last_n_days }} Days</strong>
+                                    {% else %}
+                                        <strong>All Time</strong>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Player Analytics -->
+    {% if selected_player %}
+        <h2 class="mt-4">Analytics for {{ selected_player.username }}</h2>
+        <div class="row mt-4">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Singles Performance</h5>
+                        <p class="card-text">
+                            <strong>Games:</strong> {{ player_stats.singles_games }}<br>
+                            <strong>Wins:</strong> {{ player_stats.singles_wins }}<br>
+                            <strong>Win Rate:</strong> {{ "%.1f"|format(player_stats.singles_wins / player_stats.singles_games * 100 if player_stats.singles_games > 0 else 0) }}%
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Doubles Performance</h5>
+                        <p class="card-text">
+                            <strong>Games:</strong> {{ player_stats.doubles_games }}<br>
+                            <strong>Wins:</strong> {{ player_stats.doubles_wins }}<br>
+                            <strong>Win Rate:</strong> {{ "%.1f"|format(player_stats.doubles_wins / player_stats.doubles_games * 100 if player_stats.doubles_games > 0 else 0) }}%
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Overall Performance</h5>
+                        <p class="card-text">
+                            <strong>Total Games:</strong> {{ player_stats.total_games }}<br>
+                            <strong>Total Wins:</strong> {{ player_stats.total_wins }}<br>
+                            <strong>Win Rate:</strong> {{ "%.1f"|format(player_stats.total_wins / player_stats.total_games * 100 if player_stats.total_games > 0 else 0) }}%<br>
+                            <strong>Current Trend:</strong> <span class="badge 
+                                {% if player_stats.win_trend == 'Uprising' %}bg-success
+                                {% elif player_stats.win_trend == 'Declining' %}bg-danger
+                                {% else %}bg-secondary{% endif %}">
+                                {{ player_stats.win_trend }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Nemesis Player (Singles)</h5>
+                        {% if nemesis_player %}
+                            <p class="card-text">Most losses against: <strong>{{ nemesis_player[0].username }}</strong> ({{ nemesis_player.losses }} losses)</p>
+                        {% else %}
+                            <p class="card-text">No singles losses recorded yet.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Nemesis Team (Doubles)</h5>
+                        {% if nemesis_team %}
+                            <p class="card-text">Most losses against: 
+                                <strong>
+                                    {% if nemesis_team[0].name %}
+                                        {{ nemesis_team[0].name }}
+                                    {% else %}
+                                        {% set user1_name = nemesis_team[0].user1.username if nemesis_team[0].user1 and nemesis_team[0].user1.active else 'Inactive' %}
+                                        {% set user2_name = nemesis_team[0].user2.username if nemesis_team[0].user2 and nemesis_team[0].user2.active else 'Inactive' %}
+                                        {{ user1_name ~ '-' ~ user2_name }}
+                                    {% endif %}
+                                </strong> ({{ nemesis_team.losses }} losses)
+                            </p>
+                        {% else %}
+                            <p class="card-text">No losses recorded yet.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Performance Summary</h5>
+                        <p class="card-text">
+                            <strong>Best Format:</strong> 
+                            {% if player_stats.singles_games > 0 and player_stats.doubles_games > 0 %}
+                                {% set singles_rate = player_stats.singles_wins / player_stats.singles_games %}
+                                {% set doubles_rate = player_stats.doubles_wins / player_stats.doubles_games %}
+                                {% if singles_rate > doubles_rate %}
+                                    <span class="text-success">Singles</span>
+                                {% elif doubles_rate > singles_rate %}
+                                    <span class="text-info">Doubles</span>
+                                {% else %}
+                                    <span class="text-secondary">Equal</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted">Not enough data</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    
+    <!-- Team Analytics -->
+    {% elif selected_team %}
+        <h2 class="mt-4">Analytics for {{ team_stats.name }}</h2>
+        <div class="row mt-4">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Team Performance</h5>
+                        <p class="card-text">
+                            <strong>Team Members:</strong> 
+                            {% set user1_name = selected_team.user1.username if selected_team.user1 and selected_team.user1.active else 'Inactive' %}
+                            {% set user2_name = selected_team.user2.username if selected_team.user2 and selected_team.user2.active else 'Inactive' %}
+                            {{ user1_name }} & {{ user2_name }}<br>
+                            <strong>Total Matches:</strong> {{ team_stats.total_matches }}<br>
+                            <strong>Wins:</strong> {{ team_stats.wins }}<br>
+                            <strong>Losses:</strong> {{ team_stats.losses }}<br>
+                            <strong>Win Rate:</strong> {{ team_stats.win_rate }}%<br>
+                            <strong>Current Trend:</strong> <span class="badge 
+                                {% if team_stats.win_trend == 'Uprising' %}bg-success
+                                {% elif team_stats.win_trend == 'Declining' %}bg-danger
+                                {% else %}bg-secondary{% endif %}">
+                                {{ team_stats.win_trend }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Nemesis Team</h5>
+                        {% if nemesis_team %}
+                            <p class="card-text">Most losses against: 
+                                <strong>
+                                    {% if nemesis_team[0].name %}
+                                        {{ nemesis_team[0].name }}
+                                    {% else %}
+                                        {% set user1_name = nemesis_team[0].user1.username if nemesis_team[0].user1 and nemesis_team[0].user1.active else 'Inactive' %}
+                                        {% set user2_name = nemesis_team[0].user2.username if nemesis_team[0].user2 and nemesis_team[0].user2.active else 'Inactive' %}
+                                        {{ user1_name ~ '-' ~ user2_name }}
+                                    {% endif %}
+                                </strong> ({{ nemesis_team.losses }} losses)
+                            </p>
+                        {% else %}
+                            <p class="card-text">No losses recorded yet.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Team Stats</h5>
+                        <p class="card-text">
+                            <strong>Win/Loss Ratio:</strong> {{ "%.2f"|format(team_stats.wins / team_stats.total_matches if team_stats.total_matches > 0 else 0) }}<br>
+                            <strong>Performance:</strong> 
+                            {% if team_stats.win_rate >= 60 %}
+                                <span class="text-success">Excellent</span>
+                            {% elif team_stats.win_rate >= 40 %}
+                                <span class="text-warning">Good</span>
+                            {% else %}
+                                <span class="text-danger">Needs Improvement</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    
+    <!-- Overview Analytics -->
+    {% else %}
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <h2>Top Singles Players by Wins</h2>
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Player</th>
+                            <th>Singles Wins</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for player in top_players %}
+                            <tr>
+                                <td>{{ player.name }}</td>
+                                <td>{{ player.singles_wins }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="col-md-6">
+                <h2>Top Doubles Teams by Wins</h2>
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Team</th>
+                            <th>Wins</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for team in top_teams %}
+                            <tr>
+                                <td>
+                                    {% if team.name %}
+                                        {{ team.name }}
+                                    {% else %}
+                                        {% set user1_name = team.user1.username if team.user1 and team.user1.active else 'Inactive' %}
+                                        {% set user2_name = team.user2.username if team.user2 and team.user2.active else 'Inactive' %}
+                                        {{ user1_name ~ '-' ~ user2_name }}
+                                    {% endif %}
+                                </td>
+                                <td>{{ team.wins }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <h2 class="mt-4">Player-specific Analytics</h2>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Player</th>
+                    <th>Singles Games</th>
+                    <th>Singles Wins</th>
+                    <th>Doubles Games</th>
+                    <th>Doubles Wins</th>
+                    <th>Total Games</th>
+                    <th>Total Wins</th>
+                    <th>Win Trend</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for player in player_analytics %}
+                    <tr>
+                        <td>{{ player.name }}</td>
+                        <td>{{ player.singles_games }}</td>
+                        <td>{{ player.singles_wins }}</td>
+                        <td>{{ player.doubles_games }}</td>
+                        <td>{{ player.doubles_wins }}</td>
+                        <td>{{ player.total_games }}</td>
+                        <td>{{ player.total_wins }}</td>
+                        <td>
+                            <span class="badge 
+                                {% if player.win_trend == 'Uprising' %}bg-success
+                                {% elif player.win_trend == 'Declining' %}bg-danger
+                                {% else %}bg-secondary{% endif %}">
+                                {{ player.win_trend }}
+                            </span>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <h2 class="mt-4">Team-specific Analytics</h2>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Team</th>
+                    <th>Members</th>
+                    <th>Total Matches</th>
+                    <th>Wins</th>
+                    <th>Losses</th>
+                    <th>Win Rate</th>
+                    <th>Win Trend</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for team in team_analytics %}
+                    <tr>
+                        <td>{{ team.name }}</td>
+                        <td>
+                            {% set user1_name = team.user1.username if team.user1 and team.user1.active else 'Inactive' %}
+                            {% set user2_name = team.user2.username if team.user2 and team.user2.active else 'Inactive' %}
+                            {{ user1_name }} & {{ user2_name }}
+                        </td>
+                        <td>{{ team.total_matches }}</td>
+                        <td>{{ team.wins }}</td>
+                        <td>{{ team.losses }}</td>
+                        <td>{{ team.win_rate }}%</td>
+                        <td>
+                            <span class="badge 
+                                {% if team.win_trend == 'Uprising' %}bg-success
+                                {% elif team.win_trend == 'Declining' %}bg-danger
+                                {% else %}bg-secondary{% endif %}">
+                                {{ team.win_trend }}
+                            </span>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function clearDateRange() {
+    document.getElementById('start_date').value = '';
+    document.getElementById('end_date').value = '';
+    document.getElementById('last_n_days').value = '';
+    
+    // Remove time filter parameters from URL
+    const url = new URL(window.location);
+    url.searchParams.delete('start_date');
+    url.searchParams.delete('end_date');
+    url.searchParams.delete('last_n_days');
+    url.searchParams.delete('time_filter');
+    
+    window.location.href = url.toString();
+}
+
+// Auto-submit form when quick filter buttons are clicked
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle all time filter buttons to clear date fields
+    const timeFilterButtons = document.querySelectorAll('button[name="time_filter"]');
+    timeFilterButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            // Clear date fields for time filter buttons
+            document.getElementById('start_date').value = '';
+            document.getElementById('end_date').value = '';
+            document.getElementById('last_n_days').value = '';
+        });
+    });
+    
+    // Highlight current filter
+    const currentFilter = '{{ time_filter }}';
+    const startDate = '{{ start_date }}';
+    const endDate = '{{ end_date }}';
+    const lastNDays = '{{ last_n_days }}';
+    
+    if (currentFilter) {
+        const buttons = document.querySelectorAll(`button[name="time_filter"][value="${currentFilter}"]`);
+        buttons.forEach(btn => {
+            btn.classList.remove('btn-outline-primary', 'btn-outline-secondary');
+            btn.classList.add('btn-primary');
+        });
+    } else if (startDate && endDate) {
+        // Custom date range is active - highlight Today or Yesterday if applicable
+        if (startDate === endDate) {
+            const today = new Date().toISOString().split('T')[0];
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayStr = yesterday.toISOString().split('T')[0];
+            
+            if (startDate === today) {
+                const todayBtn = document.querySelector('button[name="time_filter"][value="today"]');
+                if (todayBtn) {
+                todayBtn.classList.remove('btn-outline-primary');
+                todayBtn.classList.add('btn-primary');
+                }
+            } else if (startDate === yesterdayStr) {
+                const yesterdayBtn = document.querySelector('button[name="time_filter"][value="yesterday"]');
+                if (yesterdayBtn) {
+                yesterdayBtn.classList.remove('btn-outline-primary');
+                yesterdayBtn.classList.add('btn-primary');
+                }
+            }
+        }
+    } else if (lastNDays) {
+        // Last N days is active
+    }
+});
+
+// Validate date range
+document.getElementById('timeFilterForm').addEventListener('submit', function(e) {
+    const startDate = document.getElementById('start_date').value;
+    const endDate = document.getElementById('end_date').value;
+    
+    if (startDate && endDate && startDate > endDate) {
+        e.preventDefault();
+        alert('Start date cannot be after end date!');
+        return false;
+    }
+});
+</script>
+{% endblock %} 

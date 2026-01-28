@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h1 class="mb-4 text-center">Player Management</h1>
+    
+    <!-- Database Export Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-database"></i> Database Management</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Export Database</h6>
+                            <p class="text-muted small">Download a complete backup of the database file.</p>
+                            <button id="exportBtn" class="btn btn-primary" onclick="exportDatabase()">
+                                <i class="fas fa-download"></i> Export Database
+                            </button>
+                            <div id="exportStatus" class="mt-2" style="display: none;">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <span class="ms-2">Preparing download...</span>
+                            </div>
+                            <div class="mt-2">
+                                <small class="text-muted">
+                                    <a href="{{ url_for('export_database') }}" class="text-decoration-none">
+                                        <i class="fas fa-external-link-alt"></i> Direct download link
+                                    </a>
+                                </small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Database Info</h6>
+                            <p class="text-muted small">Current database contains {{ matches|length }} matches and {{ active_players|length }} active players.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Active Players Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-users"></i> Active Players</h5>
+                </div>
+                <div class="card-body">
+                    {% if active_players %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Status</th>
+                                        <th>Admin</th>
+                                        <th>Total Matches</th>
+                                        <th>Win/Loss %</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for player in active_players %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ player.username }}</strong>
+                                            {% if player.id == current_user.id %}
+                                                <span class="badge bg-primary">You</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-success">Active</span>
+                                        </td>
+                                        <td>
+                                            {% if player.admin %}
+                                                <span class="badge bg-warning text-dark">Admin</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">User</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% set player_matches = 0 %}
+                                            {% for match in matches %}
+                                                {% if match.match_type == 'singles' %}
+                                                    {% if match.singles_player1_id == player.id or match.singles_player2_id == player.id %}
+                                                        {% set player_matches = player_matches + 1 %}
+                                                    {% endif %}
+                                                {% elif match.match_type == 'doubles' %}
+                                                    {% if match.team1_id and match.team2_id %}
+                                                        {% set team1 = match.team1 %}
+                                                        {% set team2 = match.team2 %}
+                                                        {% if (team1 and (team1.user1_id == player.id or team1.user2_id == player.id)) or 
+                                                              (team2 and (team2.user1_id == player.id or team2.user2_id == player.id)) %}
+                                                            {% set player_matches = player_matches + 1 %}
+                                                        {% endif %}
+                                                    {% endif %}
+                                                {% endif %}
+                                            {% endfor %}
+                                            {{ player_matches }}
+                                        </td>
+                                        <td>
+                                            {% set wins = 0 %}
+                                            {% set total_matches = 0 %}
+                                            {% for match in matches %}
+                                                {% if match.match_type == 'singles' %}
+                                                    {% if match.singles_player1_id == player.id or match.singles_player2_id == player.id %}
+                                                        {% set total_matches = total_matches + 1 %}
+                                                        {% if match.singles_player1_id == player.id and match.player1_score > match.player2_score %}
+                                                            {% set wins = wins + 1 %}
+                                                        {% elif match.singles_player2_id == player.id and match.player2_score > match.player1_score %}
+                                                            {% set wins = wins + 1 %}
+                                                        {% endif %}
+                                                    {% endif %}
+                                                {% elif match.match_type == 'doubles' %}
+                                                    {% if match.team1_id and match.team2_id %}
+                                                        {% set team1 = match.team1 %}
+                                                        {% set team2 = match.team2 %}
+                                                        {% if (team1 and (team1.user1_id == player.id or team1.user2_id == player.id)) or 
+                                                              (team2 and (team2.user1_id == player.id or team2.user2_id == player.id)) %}
+                                                            {% set total_matches = total_matches + 1 %}
+                                                            {% if team1 and (team1.user1_id == player.id or team1.user2_id == player.id) %}
+                                                                {% if match.team1_score > match.team2_score %}
+                                                                    {% set wins = wins + 1 %}
+                                                                {% endif %}
+                                                            {% elif team2 and (team2.user1_id == player.id or team2.user2_id == player.id) %}
+                                                                {% if match.team2_score > match.team1_score %}
+                                                                    {% set wins = wins + 1 %}
+                                                                {% endif %}
+                                                            {% endif %}
+                                                        {% endif %}
+                                                    {% endif %}
+                                                {% endif %}
+                                            {% endfor %}
+                                            {% if total_matches > 0 %}
+                                                {% set win_percentage = (wins / total_matches * 100) | round(1) %}
+                                                <span class="badge {% if win_percentage >= 60 %}bg-success{% elif win_percentage >= 40 %}bg-warning{% else %}bg-danger{% endif %}">
+                                                    {{ win_percentage }}% ({{ wins }}/{{ total_matches }})
+                                                </span>
+                                            {% else %}
+                                                <span class="text-muted">No matches</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if player.id != current_user.id %}
+                                                <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#deregisterModal{{ player.id }}">
+                                                    <i class="fas fa-user-times"></i> Deregister
+                                                </button>
+                                                <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#resetPasswordModal{{ player.id }}">
+                                                    <i class="fas fa-key"></i> Reset Password
+                                                </button>
+                                                {% if not player.admin and (current_user.id == 1 or current_user.admin) %}
+                                                    <button type="button" class="btn btn-sm btn-warning" 
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#promoteModal{{ player.id }}">
+                                                        <i class="fas fa-user-shield"></i> Make Admin
+                                                    </button>
+                                                {% endif %}
+                                            {% else %}
+                                                <span class="text-muted">Cannot deregister yourself</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    
+                                    <!-- Deregister Modal -->
+                                    {% if player.id != current_user.id %}
+                                    <div class="modal fade" id="deregisterModal{{ player.id }}" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Confirm Deregistration</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p>Are you sure you want to deregister <strong>{{ player.username }}</strong>?</p>
+                                                    <div class="alert alert-warning">
+                                                        <i class="fas fa-exclamation-triangle"></i>
+                                                        <strong>Warning:</strong> This action will:
+                                                        <ul class="mb-0 mt-2">
+                                                            <li>Remove the player from active player lists</li>
+                                                            <li>Prevent them from logging new scores</li>
+                                                            <li>Hide them from team creation options</li>
+                                                            <li>Preserve their historical match data</li>
+                                                        </ul>
+                                                    </div>
+                                                    <p><strong>Note:</strong> Players can be reactivated at any time from the Inactive Players section.</p>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                    <form method="post" action="{{ url_for('deregister_player', player_id=player.id) }}" style="display: inline;">
+                                                        <button type="submit" class="btn btn-danger">Deregister Player</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <!-- Promote to Admin Modal -->
+                                    {% if not player.admin and (current_user.id == 1 or current_user.admin) %}
+                                    <div class="modal fade" id="promoteModal{{ player.id }}" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Promote to Admin</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p>Are you sure you want to promote <strong>{{ player.username }}</strong> to admin?</p>
+                                                    <p class="text-warning"><i class="fas fa-exclamation-triangle"></i> This will give them full administrative privileges.</p>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                    <form action="{{ url_for('promote_to_admin', user_id=player.id) }}" method="post" style="display: inline;">
+                                                        <button type="submit" class="btn btn-warning">Promote to Admin</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <!-- Reset Password Modal -->
+                                    <div class="modal fade" id="resetPasswordModal{{ player.id }}" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Reset Password</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p>Are you sure you want to reset the password for <strong>{{ player.username }}</strong>?</p>
+                                                    <p class="text-info"><i class="fas fa-info-circle"></i> This will allow you to set a new temporary password for the user.</p>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                    <a href="{{ url_for('admin_reset_password', user_id=player.id) }}" class="btn btn-info">Reset Password</a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-muted">No active players found.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Inactive Players Section -->
+    {% if inactive_players %}
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0"><i class="fas fa-user-slash"></i> Deregistered Players</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Status</th>
+                                    <th>Admin</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for player in inactive_players %}
+                                <tr>
+                                    <td><strong>{{ player.username }}</strong></td>
+                                    <td>
+                                        <span class="badge bg-danger">Inactive</span>
+                                    </td>
+                                    <td>
+                                        {% if player.admin %}
+                                            <span class="badge bg-warning text-dark">Admin</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">User</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#reactivateModal{{ player.id }}">
+                                            <i class="fas fa-user-check"></i> Reactivate
+                                        </button>
+                                        <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#resetPasswordModal{{ player.id }}">
+                                            <i class="fas fa-key"></i> Reset Password
+                                        </button>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Reactivate Modal -->
+                                <div class="modal fade" id="reactivateModal{{ player.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Confirm Reactivation</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>Are you sure you want to reactivate <strong>{{ player.username }}</strong>?</p>
+                                                <div class="alert alert-info">
+                                                    <i class="fas fa-info-circle"></i>
+                                                    <strong>Info:</strong> This will:
+                                                    <ul class="mb-0 mt-2">
+                                                        <li>Make the player active again</li>
+                                                        <li>Allow them to log scores</li>
+                                                        <li>Include them in team creation</li>
+                                                        <li>Restore their access to the app</li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                <form method="post" action="{{ url_for('reactivate_player', player_id=player.id) }}" style="display: inline;">
+                                                    <button type="submit" class="btn btn-success">Reactivate Player</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Reset Password Modal -->
+                                <div class="modal fade" id="resetPasswordModal{{ player.id }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Reset Password</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>Are you sure you want to reset the password for <strong>{{ player.username }}</strong>?</p>
+                                                <p class="text-info"><i class="fas fa-info-circle"></i> This will allow you to set a new temporary password for the user.</p>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                <a href="{{ url_for('admin_reset_password', user_id=player.id) }}" class="btn btn-info">Reset Password</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Information Section -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Player Management Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Deregistration Rules:</h6>
+                            <ul>
+                                <li>Players cannot deregister themselves</li>
+                                <li>Admins can deregister any player at any time</li>
+                                <li>Historical match data is preserved</li>
+                                <li>Deregistered players are hidden from active lists</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Reactivation:</h6>
+                            <ul>
+                                <li>Deregistered players can be reactivated at any time</li>
+                                <li>All historical data is restored</li>
+                                <li>Player can immediately resume using the app</li>
+                                <li>No data loss occurs during deregistration/reactivation</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function exportDatabase() {
+    const exportBtn = document.getElementById('exportBtn');
+    const exportStatus = document.getElementById('exportStatus');
+    
+    // Show loading state
+    exportBtn.disabled = true;
+    exportStatus.style.display = 'block';
+    
+    // Create a temporary link to trigger download
+    const link = document.createElement('a');
+    link.href = "{{ url_for('export_database') }}";
+    link.download = '';
+    
+    // Add link to page and click it
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    // Reset button state after a short delay
+    setTimeout(() => {
+        exportBtn.disabled = false;
+        exportStatus.style.display = 'none';
+    }, 2000);
+}
+</script>
+{% endblock %} 

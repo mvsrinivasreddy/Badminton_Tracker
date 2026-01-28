@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6 offset-md-3">
+        <h1>Log Singles Score</h1>
+        <form action="" method="post">
+            {{ form.hidden_tag() }}
+            <div class="row">
+                <div class="col">
+                    <div class="mb-3">
+                        {{ form.player1.label(class="form-label") }}
+                        {{ form.player1(class="form-select") }}
+                        {% for error in form.player1.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="mb-3">
+                        {{ form.player2.label(class="form-label") }}
+                        {{ form.player2(class="form-select") }}
+                        {% for error in form.player2.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col">
+                    <div class="mb-3">
+                        {{ form.player1_score.label(class="form-label") }}
+                        {{ form.player1_score(class="form-control", size=5) }}
+                        {% for error in form.player1_score.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="mb-3">
+                        {{ form.player2_score.label(class="form-label") }}
+                        {{ form.player2_score(class="form-control", size=5) }}
+                        {% for error in form.player2_score.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <p>{{ form.submit(class="btn btn-primary") }}</p>
+        </form>
+    </div>
+</div>
+{% endblock %} 

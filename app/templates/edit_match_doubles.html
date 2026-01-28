@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-edit"></i> Edit Doubles Match
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> 
+                    <strong>Original Match:</strong> 
+                    {% if match.team1 and match.team2 %}
+                        {% set team1_name = match.team1.name if match.team1.name else (match.team1.user1.username if match.team1.user1 and match.team1.user1.active else 'Inactive') + '-' + (match.team1.user2.username if match.team1.user2 and match.team1.user2.active else 'Inactive') %}
+                        {% set team2_name = match.team2.name if match.team2.name else (match.team2.user1.username if match.team2.user1 and match.team2.user1.active else 'Inactive') + '-' + (match.team2.user2.username if match.team2.user2 and match.team2.user2.active else 'Inactive') %}
+                        {{ team1_name }} vs {{ team2_name }} 
+                        ({{ match.team1_score }}-{{ match.team2_score }})
+                    {% else %}
+                        Match data unavailable
+                    {% endif %}
+                    <br>
+                    <small>Logged on {{ match.timestamp.strftime('%Y-%m-%d %H:%M') }}</small>
+                </div>
+                
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <!-- Team 1 -->
+                        <div class="col-md-6">
+                            <div class="card border-primary">
+                                <div class="card-header bg-primary text-white">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-users"></i> Team 1
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        {{ form.team1_player1.label(class="form-label") }}
+                                        {{ form.team1_player1(class="form-select") }}
+                                        {% if form.team1_player1.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.team1_player1.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        {{ form.team1_player2.label(class="form-label") }}
+                                        {{ form.team1_player2(class="form-select") }}
+                                        {% if form.team1_player2.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.team1_player2.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        {{ form.team1_score.label(class="form-label") }}
+                                        {{ form.team1_score(class="form-control", type="number", min="0", max="30") }}
+                                        {% if form.team1_score.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.team1_score.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                        <div class="form-text">Badminton scoring: 21 points to win, 2-point lead required after 20-20</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Team 2 -->
+                        <div class="col-md-6">
+                            <div class="card border-success">
+                                <div class="card-header bg-success text-white">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-users"></i> Team 2
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        {{ form.team2_player1.label(class="form-label") }}
+                                        {{ form.team2_player1(class="form-select") }}
+                                        {% if form.team2_player1.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.team2_player1.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        {{ form.team2_player2.label(class="form-label") }}
+                                        {{ form.team2_player2(class="form-select") }}
+                                        {% if form.team2_player2.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.team2_player2.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        {{ form.team2_score.label(class="form-label") }}
+                                        {{ form.team2_score(class="form-control", type="number", min="0", max="30") }}
+                                        {% if form.team2_score.errors %}
+                                            <div class="text-danger">
+                                                {% for error in form.team2_score.errors %}
+                                                    <small>{{ error }}</small>
+                                                {% endfor %}
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Match Summary -->
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="card border-info">
+                                <div class="card-header bg-info text-white">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-info-circle"></i> Match Summary
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <h6>Team 1:</h6>
+                                            <p id="team1-summary" class="text-muted">Select players above</p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <h6>Team 2:</h6>
+                                            <p id="team2-summary" class="text-muted">Select players above</p>
+                                        </div>
+                                    </div>
+                                    <div class="row mt-3">
+                                        <div class="col-12">
+                                            <h6>Score:</h6>
+                                            <p id="score-summary" class="text-muted">Enter scores above</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                        <a href="{{ url_for('activity') }}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Get all player dropdowns
+    const team1Player1 = document.getElementById('team1_player1');
+    const team1Player2 = document.getElementById('team1_player2');
+    const team2Player1 = document.getElementById('team2_player1');
+    const team2Player2 = document.getElementById('team2_player2');
+    const team1Score = document.getElementById('team1_score');
+    const team2Score = document.getElementById('team2_score');
+    
+    // Function to update match summary
+    function updateSummary() {
+        const team1P1 = team1Player1.options[team1Player1.selectedIndex]?.text || 'Select Player';
+        const team1P2 = team1Player2.options[team1Player2.selectedIndex]?.text || 'Select Player';
+        const team2P1 = team2Player1.options[team2Player1.selectedIndex]?.text || 'Select Player';
+        const team2P2 = team2Player2.options[team2Player2.selectedIndex]?.text || 'Select Player';
+        
+        const score1 = team1Score.value || '0';
+        const score2 = team2Score.value || '0';
+        
+        document.getElementById('team1-summary').textContent = `${team1P1} & ${team1P2}`;
+        document.getElementById('team2-summary').textContent = `${team2P1} & ${team2P2}`;
+        document.getElementById('score-summary').textContent = `${score1} - ${score2}`;
+        
+        // Highlight if same player is selected multiple times
+        const allPlayers = [team1Player1.value, team1Player2.value, team2Player1.value, team2Player2.value];
+        const duplicates = allPlayers.filter((item, index) => allPlayers.indexOf(item) !== index);
+        
+        if (duplicates.length > 0 && duplicates[0] !== '') {
+            document.getElementById('team1-summary').style.color = 'red';
+            document.getElementById('team2-summary').style.color = 'red';
+        } else {
+            document.getElementById('team1-summary').style.color = '';
+            document.getElementById('team2-summary').style.color = '';
+        }
+    }
+    
+    // Add event listeners
+    [team1Player1, team1Player2, team2Player1, team2Player2, team1Score, team2Score].forEach(element => {
+        element.addEventListener('change', updateSummary);
+    });
+    
+    // Initial update
+    updateSummary();
+    
+    // Form validation
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function(e) {
+        const allPlayers = [team1Player1.value, team1Player2.value, team2Player1.value, team2Player2.value];
+        const duplicates = allPlayers.filter((item, index) => allPlayers.indexOf(item) !== index);
+        
+        if (duplicates.length > 0 && duplicates[0] !== '') {
+            e.preventDefault();
+            alert('Error: The same player cannot be selected multiple times!');
+            return false;
+        }
+        
+        if (team1Player1.value === '' || team1Player2.value === '' || 
+            team2Player1.value === '' || team2Player2.value === '') {
+            e.preventDefault();
+            alert('Error: Please select all 4 players!');
+            return false;
+        }
+    });
+});
+</script>
+{% endblock %} 
